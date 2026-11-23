@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "node でテストを実行するためだけのファイル（アプリの動作には不要）"
+}
