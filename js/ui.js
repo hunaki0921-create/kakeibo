@@ -1,6 +1,6 @@
 // 画面づくりで共通して使う小さな道具
 
-import { shiftMonth } from './calc.js';
+import { shiftMonth, formatYen } from './calc.js';
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -59,6 +59,24 @@ export async function saveFile(filename, text, mime) {
 export function dateTimeLabel(iso) {
   const d = new Date(iso);
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+/**
+ * 記録1件の行（明細・カレンダーで共通）。タップすると編集画面へ（data-id を使う）
+ * cat はカテゴリ（見つからなければ null）
+ */
+export function recordRowHtml(r, cat) {
+  const c = cat || { name: '（不明）', color: '#cbd5e1' };
+  const sign = r.type === 'income' ? '+' : '-';
+  return `
+    <li><button type="button" class="row" data-id="${esc(r.id)}">
+      <span class="dot" style="background:${esc(c.color)}"></span>
+      <span class="texts">
+        <span class="cat">${esc(c.name)}</span>
+        ${r.memo ? `<span class="memo">${esc(r.memo)}</span>` : ''}
+      </span>
+      <span class="amount ${r.type}">${sign}${formatYen(r.amount)}</span>
+    </button></li>`;
 }
 
 /** 月の切り替え（‹ 2026年11月 ›）のHTML */

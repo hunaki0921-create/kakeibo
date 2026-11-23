@@ -29,6 +29,9 @@ export function renderInput(root, { param, isStale }) {
 
 function build(root, record) {
   const isEdit = !!record;
+  // カレンダーから開いたときは、選んでいた日付を初期値にする
+  const initialDate = record ? record.date : (state.newRecordDate || todayStr());
+  state.newRecordDate = null;
   let type = record ? record.type : 'expense';
   let categoryId = record ? record.categoryId : null;
 
@@ -57,7 +60,7 @@ function build(root, record) {
 
     <div class="field">
       <label for="date">日付</label>
-      <input id="date" type="date" value="${record ? record.date : todayStr()}">
+      <input id="date" type="date" value="${initialDate}">
     </div>
     <div class="field">
       <label for="memo">メモ</label>

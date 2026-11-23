@@ -5,6 +5,8 @@ import { monthOf, todayStr } from './calc.js';
 import { renderHome } from './views/home.js';
 import { renderInput } from './views/input.js';
 import { renderList } from './views/list.js';
+import { renderCalendar } from './views/calendar.js';
+import { renderReport } from './views/report.js';
 import { renderSettings } from './views/settings.js';
 import { renderFixed } from './views/fixed.js';
 
@@ -13,12 +15,18 @@ export const state = {
   month: monthOf(todayStr()), // 表示中の月（ホームと明細で共通）
   categories: [],             // カテゴリ一覧（起動時に読み込む）
   listFilter: 'all',          // 明細の絞り込み
+  calendarDay: null,          // カレンダーで選んでいる日
+  newRecordDate: null,        // 入力画面を開くときの日付（カレンダーから開いたとき）
+  reportMode: 'month',        // レポートの表示：'month' か 'year'
+  reportSelMonth: null,       // 年のグラフで選んでいる月（"YYYY-MM"）
 };
 
-// 画面の一覧。第2段階でカレンダー・レポートを追加するときはここに足す
+// 画面の一覧。画面を増やすときはここに足す
 const routes = {
   home: { render: renderHome, tab: true },
+  calendar: { render: renderCalendar, tab: true },
   list: { render: renderList, tab: true },
+  report: { render: renderReport, tab: true },
   settings: { render: renderSettings, tab: true },
   input: { render: renderInput, tab: false },
   fixed: { render: renderFixed, tab: false },
@@ -43,8 +51,8 @@ export async function reloadCategories() {
   state.categories = cats.sort((a, b) => (typeRank[a.type] - typeRank[b.type]) || (a.order - b.order));
 }
 
-/** 画面を描き直す */
-export function render() {
+/** 画面を描き直す（keepScroll: true ならスクロール位置をそのままにする） */
+export function render({ keepScroll = false } = {}) {
   const { name, param } = currentRoute();
   const route = routes[name];
   const seq = ++renderSeq;
@@ -56,7 +64,7 @@ export function render() {
   });
 
   const root = document.getElementById('view');
-  window.scrollTo(0, 0);
+  if (!keepScroll) window.scrollTo(0, 0);
   return route.render(root, { param, isStale });
 }
 

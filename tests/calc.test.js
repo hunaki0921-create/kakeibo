@@ -3,7 +3,8 @@
 
 import {
   summarizeMonth, fixedCostAmountForMonth, shiftMonth, formatYen, parseAmount, monthOf, todayStr,
-  FIXED_COST_CATEGORY_ID,
+  FIXED_COST_CATEGORY_ID, dailyTotals, calendarCells, formatCompact, categoryBreakdown,
+  countedMonths, summarizeYear, niceScale, formatAxis,
 } from '../js/calc.js';
 import { changeAmount, setEndMonth, createPeriods } from '../js/fixedCost.js';
 import { buildBackup, parseBackup, recordsToCsv, needsBackupReminder } from '../js/backup.js';
@@ -189,6 +190,71 @@ test('リマインダー：未書き出しなら使い始めた日から数え�
   eq(needsBackupReminder(null, '2026-11-20T00:00:00Z', now), false);
   eq(needsBackupReminder(null, '2026-10-01T00:00:00Z', now), true);
 });
+
+// ---- 月のレポート ----
+test('カテゴリ別の割合：固定費を含む支出全体に対する%', () => {
+  const s = summarizeMonth(records, [rent, phone], '2026-11'); // 固定費65,000 + 変動7,000 = 72,000
+  eq(categoryBreakdown(s), [
+    { categoryId: FIXED_COST_CATEGORY_ID, amount: 65000, share: 90, ratio: 1 },
+    { categoryId: 'expense-2', amount: 5000, share: 7, ratio: 5000 / 65000 },
+    { categoryId: 'expense-1', amount: 2000, share: 3, ratio: 2000 / 65000 },
+  ]);
+});
+test('カテゴリ別の割合：支出がない月は空', () => eq(categoryBreakdown(summarizeMonth([], [], '2026-11')), []));
+
+// ---- 年のレポート ----
+test('集計する月の数：過去の年は12、今年は今月まで、来年は0', () => {
+  eq([countedMonths(2025, '2026-11-23'), countedMonths(2026, '2026-11-23'), countedMonths(2027, '2026-11-23')], [12, 11, 0]);
+});
+test('年の集計：今年は今月までで、先の月の固定費は入らない', () => {
+  const y = summarizeYear(records, [rent], 2026, '2026-11-23');
+  eq(y.monthsCounted, 11);
+  eq(y.total.fixedTotal, 65000 * 11);
+  eq(y.total.income, 250000);
+  eq(y.total.variableExpense, 9999 + 7000); // 10月と11月（12月の7,777円は先の月なので入らない）
+  eq(y.total.expense, 65000 * 11 + 16999);
+  eq(y.total.balance, 250000 - (65000 * 11 + 16999));
+  eq(y.months[11], { month: '2026-12', counted: false, income: 0, fixedTotal: 0, variableExpense: 0, expense: 0, balance: 0 });
+});
+test('年の集計：月平均は合計 ÷ 集計した月の数（四捨五入）', () => {
+  const y = summarizeYear(records, [rent], 2026, '2026-11-23');
+  eq(y.average.income, Math.round(250000 / 11));
+  eq(y.average.expense, Math.round((65000 * 11 + 16999) / 11));
+});
+test('年の集計：各月の数字は月の集計と同じ', () => {
+  const y = summarizeYear(records, [rent], 2026, '2026-11-23');
+  const m = summarizeMonth(records, [rent], '2026-11');
+  eq([y.months[10].income, y.months[10].expense, y.months[10].balance], [m.income, m.fixedTotal + m.variableExpense, m.balance]);
+});
+test('年の集計：過去の年は12か月', () => eq(summarizeYear([], [rent], 2026, '2027-03-01').total.fixedTotal, 65000 * 12));
+test('目盛り：0〜25万 → 10万きざみで0〜30万', () => eq(niceScale(0, 250000), { min: 0, max: 300000, step: 100000 }));
+test('目盛り：マイナスも入る', () => eq(niceScale(-70000, 250000), { min: -100000, max: 300000, step: 100000 }));
+test('目盛り：全部0でも壊れない', () => eq(niceScale(0, 0).max > 0, true));
+test('目盛りの文字', () => eq([formatAxis(0), formatAxis(250000), formatAxis(-50000), formatAxis(5000)], ['0', '25万', '-5万', '5,000']));
+
+// ---- カレンダー ----
+test('日ごとの合計：収入と支出を分けて足す', () => {
+  const t = dailyTotals(records);
+  eq(t.get('2026-11-25'), { income: 250000, expense: 0 });
+  eq(t.get('2026-11-01'), { income: 0, expense: 1200 });
+  eq(t.has('2026-11-02'), false);
+});
+test('カレンダーのマス：2026年11月は日曜始まり・30日', () => {
+  const c = calendarCells('2026-11');
+  eq(c[0], '2026-11-01');
+  eq(c.filter(Boolean).length, 30);
+  eq(c.length % 7, 0);
+});
+test('カレンダーのマス：2027年2月は月曜始まりで前に空白1つ', () => {
+  const c = calendarCells('2027-02');
+  eq([c[0], c[1]], [null, '2027-02-01']);
+  eq(c.filter(Boolean).length, 28);
+});
+test('カレンダーのマス：うるう年の2028年2月は29日', () => eq(calendarCells('2028-02').filter(Boolean).length, 29));
+test('短い金額表示', () => eq(
+  [formatCompact(980), formatCompact(99999), formatCompact(250000), formatCompact(123456), formatCompact(1234567)],
+  ['980', '99,999', '25万', '12.3万', '123.4万'],
+));
 
 export default results;
 

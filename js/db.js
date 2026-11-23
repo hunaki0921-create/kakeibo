@@ -106,6 +106,13 @@ export async function getRecordsByMonth(month) {
   return promisify(db.transaction(STORES.records).objectStore(STORES.records).index('date').getAll(range));
 }
 
+/** 指定した年（数値）の記録だけを取り出す */
+export async function getRecordsByYear(year) {
+  const db = await openDB();
+  const range = IDBKeyRange.bound(`${year}-01-01`, `${year}-12-31`);
+  return promisify(db.transaction(STORES.records).objectStore(STORES.records).index('date').getAll(range));
+}
+
 export function newId() {
   if (crypto.randomUUID) return crypto.randomUUID();
   return Date.now().toString(36) + Math.random().toString(36).slice(2);

@@ -3,7 +3,7 @@
 import { getRecordsByMonth } from '../db.js';
 import { formatYen } from '../calc.js';
 import { state, categoryById, navigate, render } from '../app.js';
-import { esc, dateLabel, monthNavHtml, bindMonthNav } from '../ui.js';
+import { esc, dateLabel, monthNavHtml, bindMonthNav, recordRowHtml } from '../ui.js';
 
 export async function renderList(root, { isStale }) {
   const month = state.month;
@@ -46,19 +46,7 @@ export async function renderList(root, { isStale }) {
     : groups.map((g) => `
       <h3 class="day-head">${dateLabel(g.date)}</h3>
       <ul class="rows">
-        ${g.items.map((r) => {
-          const cat = categoryById(r.categoryId) || { name: '（不明）', color: '#cbd5e1' };
-          const sign = r.type === 'income' ? '+' : '-';
-          return `
-            <li><button type="button" class="row" data-id="${esc(r.id)}">
-              <span class="dot" style="background:${esc(cat.color)}"></span>
-              <span class="texts">
-                <span class="cat">${esc(cat.name)}</span>
-                ${r.memo ? `<span class="memo">${esc(r.memo)}</span>` : ''}
-              </span>
-              <span class="amount ${r.type}">${sign}${formatYen(r.amount)}</span>
-            </button></li>`;
-        }).join('')}
+        ${g.items.map((r) => recordRowHtml(r, categoryById(r.categoryId))).join('')}
       </ul>`).join('');
 
   root.innerHTML = `
