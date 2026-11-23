@@ -49,20 +49,42 @@ function renderNew(root) {
       <input id="start" type="month" value="${monthOf(todayStr())}">
     </div>
     <p class="hint">開始月より前の月の集計には含まれません。</p>
+    <label class="check-row">
+      <input type="checkbox" id="has-end">
+      <span>終了月を決める（期間が決まっているもの）</span>
+    </label>
+    <div class="field" id="end-field" hidden>
+      <label for="end">終了月</label>
+      <input id="end" type="month" value="${monthOf(todayStr())}">
+    </div>
+    <p class="hint" id="end-hint" hidden>終了月までは集計に含まれ、その翌月からは含まれません。あとから変更もできます。</p>
     <p class="error" id="error"></p>
     <button type="button" class="primary" id="save">保存</button>
   `;
   const $ = (s) => root.querySelector(s);
   $('#back').addEventListener('click', goBack);
 
+  $('#has-end').addEventListener('change', () => {
+    const on = $('#has-end').checked;
+    $('#end-field').hidden = !on;
+    $('#end-hint').hidden = !on;
+    // 開始月より前になっていたら、開始月に合わせておく
+    if (on && $('#end').value < $('#start').value) $('#end').value = $('#start').value;
+  });
+
   $('#save').addEventListener('click', async () => {
     const name = $('#name').value.trim();
     const amount = parseAmount($('#amount').value);
     const start = $('#start').value;
-    const err = !name ? '名前を入力してください'
+    const hasEnd = $('#has-end').checked;
+    const end = hasEnd ? $('#end').value : null;
+    let err = !name ? '名前を入力してください'
       : !amount.ok ? amount.message
       : !MONTH_RE.test(start) ? '開始月を選んでください'
+      : hasEnd && !MONTH_RE.test(end) ? '終了月を選んでください'
       : '';
+    const periods = err ? null : createPeriods(amount.value, start, end);
+    if (periods && !periods.ok) err = periods.message;
     $('#error').textContent = err;
     if (err) return;
 
@@ -71,7 +93,7 @@ function renderNew(root) {
     await put(STORES.fixedCosts, {
       id: newId(),
       name,
-      periods: createPeriods(amount.value, start).periods,
+      periods: periods.periods,
       order,
     });
     goBack();

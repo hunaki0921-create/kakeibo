@@ -38,7 +38,7 @@ export function lastMonth(periods) {
 /** 新しく登録するときの periods */
 export function createPeriods(amount, startMonth, endMonth = null) {
   if (endMonth != null && endMonth < startMonth) {
-    return { ok: false, message: '終了月は開始月より後にしてください' };
+    return { ok: false, message: '終了月は開始月以降にしてください' };
   }
   return { ok: true, periods: [{ amount, startMonth, endMonth }] };
 }
