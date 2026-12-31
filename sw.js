@@ -5,7 +5,7 @@
 //         そのため、ファイルを更新して公開すると「次に開いたとき」から新しい版になる。
 // ファイルを追加・削除したときは、下の FILES を直して CACHE の番号を1つ上げる。
 
-const CACHE = 'kakeibo-v2';
+const CACHE = 'kakeibo-v3';
 
 const FILES = [
   './',
@@ -15,6 +15,7 @@ const FILES = [
   './js/app.js',
   './js/db.js',
   './js/calc.js',
+  './js/categories.js',
   './js/fixedCost.js',
   './js/backup.js',
   './js/ui.js',

@@ -8,6 +8,7 @@ import {
 } from '../js/calc.js';
 import { changeAmount, setEndMonth, createPeriods } from '../js/fixedCost.js';
 import { buildBackup, parseBackup, recordsToCsv, needsBackupReminder } from '../js/backup.js';
+import { DEFAULT_CATEGORIES, addMissingCategories } from '../js/categories.js';
 
 const results = [];
 function test(name, fn) {
@@ -189,6 +190,33 @@ test('リマインダー：未書き出しなら使い始めた日から数え�
   const now = new Date('2026-11-30T12:00:00Z');
   eq(needsBackupReminder(null, '2026-11-20T00:00:00Z', now), false);
   eq(needsBackupReminder(null, '2026-10-01T00:00:00Z', now), true);
+});
+
+// ---- カテゴリの補充（js/categories.js） ----
+const oldExpenseNames = ['食費', '外食費', '趣味', '日用品', '交通費', '医療', '衣服', '交際費', 'その他'];
+const oldCats = [
+  ...oldExpenseNames.map((name, i) => ({ id: `expense-${i + 1}`, type: 'expense', name, color: '#000', order: i + 1 })),
+  ...['給与', '賞与', '副業', 'その他'].map((name, i) => ({ id: `income-${i + 1}`, type: 'income', name, color: '#000', order: i + 1 })),
+];
+const newExpenseNames = ['食費', '外食費', '趣味', '日用品', '交通費', '医療', '衣服', '美容', '交際費', '冠婚葬祭', 'その他'];
+const expenseNames = (list) => list.filter((c) => c.type === 'expense').sort((a, b) => a.order - b.order).map((c) => c.name);
+
+test('カテゴリ：初回は美容・冠婚葬祭を含む全部が登録される', () => {
+  const list = addMissingCategories([]);
+  eq(expenseNames(list), newExpenseNames);
+  eq(list.length, 15);
+});
+test('カテゴリ：使用中のデータには、衣服の次に美容、交際費の次に冠婚葬祭が入る', () => {
+  eq(expenseNames(addMissingCategories(oldCats)), newExpenseNames);
+});
+test('カテゴリ：追加しても、元のカテゴリのid・名前・色は変わらない', () => {
+  const after = new Map(addMissingCategories(oldCats).map((c) => [c.id, c]));
+  for (const c of oldCats) eq([after.get(c.id).name, after.get(c.id).color], [c.name, c.color]);
+});
+test('カテゴリ：2回目以降は何も追加しない', () => eq(addMissingCategories(addMissingCategories(oldCats)), null));
+test('カテゴリ：idに重複がない', () => {
+  const ids = Object.values(DEFAULT_CATEGORIES).flat().map(([id]) => id);
+  eq(new Set(ids).size, ids.length);
 });
 
 // ---- 月のレポート ----

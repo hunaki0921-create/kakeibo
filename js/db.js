@@ -1,5 +1,7 @@
 // IndexedDB の読み書き。データはこの端末の中だけに保存し、外には送らない。
 
+import { addMissingCategories } from './categories.js';
+
 const DB_NAME = 'kakeibo';
 const DB_VERSION = 1;
 
@@ -8,26 +10,6 @@ export const STORES = {
   fixedCosts: 'fixedCosts',
   categories: 'categories',
   meta: 'meta', // 最後に書き出した日など、細かい設定
-};
-
-const DEFAULT_CATEGORIES = {
-  expense: [
-    ['食費', '#e4572e'],
-    ['外食費', '#f28c28'],
-    ['趣味', '#9b5de5'],
-    ['日用品', '#2a9d8f'],
-    ['交通費', '#3a86ff'],
-    ['医療', '#ef476f'],
-    ['衣服', '#c77dff'],
-    ['交際費', '#e9a800'],
-    ['その他', '#8d99ae'],
-  ],
-  income: [
-    ['給与', '#1d4ed8'],
-    ['賞与', '#0891b2'],
-    ['副業', '#059669'],
-    ['その他', '#64748b'],
-  ],
 };
 
 let dbPromise = null;
@@ -141,7 +123,8 @@ export async function replaceAllData({ records, fixedCosts, categories }) {
   const db = await openDB();
   const names = [STORES.records, STORES.fixedCosts, STORES.categories];
   const tx = db.transaction(names, 'readwrite');
-  const data = { records, fixedCosts, categories };
+  // 古いバックアップには、後から増えたカテゴリが入っていないので補う
+  const data = { records, fixedCosts, categories: addMissingCategories(categories) ?? categories };
   for (const name of names) {
     const store = tx.objectStore(name);
     store.clear();
@@ -150,19 +133,14 @@ export async function replaceAllData({ records, fixedCosts, categories }) {
   await txDone(tx);
 }
 
-/** 初回起動時に、カテゴリの初期データを登録する */
+/** 起動時に、足りない初期カテゴリを登録する（初回は全部、使用中のデータには後から増えた分だけ） */
 export async function ensureSeedData() {
   if (!(await getMeta('firstLaunchAt'))) await setMeta('firstLaunchAt', new Date().toISOString());
-  const existing = await getAll(STORES.categories);
-  if (existing.length > 0) return;
   const db = await openDB();
   const tx = db.transaction(STORES.categories, 'readwrite');
   const store = tx.objectStore(STORES.categories);
-  for (const type of ['expense', 'income']) {
-    DEFAULT_CATEGORIES[type].forEach(([name, color], i) => {
-      store.put({ id: `${type}-${i + 1}`, type, name, color, order: i + 1 });
-    });
-  }
+  const updated = addMissingCategories(await promisify(store.getAll()));
+  if (updated) for (const c of updated) store.put(c);
   await txDone(tx);
 }
 
